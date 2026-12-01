@@ -1,3 +1,7 @@
+export const fonts = {
+  number: 'Inter',
+} as const;
+
 export const colors = {
   background: '#FBF6EC',
   primary: '#12382C',

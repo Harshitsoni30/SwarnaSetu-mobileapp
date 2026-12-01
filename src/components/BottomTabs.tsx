@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '../theme';
 
-export type HomeTab = 'home' | 'girvi' | 'settings';
+export type HomeTab = 'home' | 'bhav' | 'girvi' | 'about';
 
 type BottomTabsProps = {
   selected: HomeTab;
@@ -12,7 +12,8 @@ type BottomTabsProps = {
 const TABS: { id: HomeTab; label: string }[] = [
   { id: 'home', label: 'Home' },
   { id: 'girvi', label: 'Girvi' },
-  { id: 'settings', label: 'Settings' },
+  // { id: 'bhav', label: 'Bhav' },
+  { id: 'about', label: 'About' },
 ];
 
 export function BottomTabs({ selected, onSelect }: BottomTabsProps) {
@@ -41,10 +42,22 @@ function TabIcon({ name, color }: { name: HomeTab; color: string }) {
   if (name === 'home') {
     return <HomeIcon color={color} />;
   }
+  if (name === 'bhav') {
+    return <BhavIcon color={color} />;
+  }
   if (name === 'girvi') {
     return <GirviIcon color={color} />;
   }
-  return <SettingsIcon color={color} />;
+  return <AboutIcon color={color} />;
+}
+
+function BhavIcon({ color }: { color: string }) {
+  return (
+    <View style={styles.icon}>
+      <View style={[styles.bhavBar, { borderColor: color }]} />
+      <View style={[styles.bhavBar, styles.bhavBarShort, { borderColor: color }]} />
+    </View>
+  );
 }
 
 function HomeIcon({ color }: { color: string }) {
@@ -64,18 +77,11 @@ function GirviIcon({ color }: { color: string }) {
   );
 }
 
-function SettingsIcon({ color }: { color: string }) {
+function AboutIcon({ color }: { color: string }) {
   return (
-    <View style={styles.icon}>
-      {[0, 45, 90, 135].map(angle => (
-        <View
-          key={angle}
-          style={[styles.tooth, { backgroundColor: color, transform: [{ rotate: `${angle}deg` }] }]}
-        />
-      ))}
-      <View style={styles.gearHole}>
-        <View style={[styles.gearRing, { borderColor: color }]} />
-      </View>
+    <View style={[styles.aboutMark, { borderColor: color }]}>
+      <View style={[styles.aboutDot, { backgroundColor: color }]} />
+      <View style={[styles.aboutStem, { backgroundColor: color }]} />
     </View>
   );
 }
@@ -130,23 +136,32 @@ const styles = StyleSheet.create({
     height: 2,
     marginBottom: 2,
   },
-  tooth: {
-    height: 22,
-    position: 'absolute',
+  bhavBar: {
+    borderBottomWidth: 2,
+    height: 8,
+    width: 16,
+  },
+  bhavBarShort: {
+    marginTop: 3,
+    width: 12,
+  },
+  aboutMark: {
+    alignItems: 'center',
+    borderRadius: 10,
+    borderWidth: 2,
+    height: 20,
+    justifyContent: 'center',
+    width: 20,
+  },
+  aboutDot: {
+    borderRadius: 1,
+    height: 2,
+    marginBottom: 2,
     width: 2,
   },
-  gearHole: {
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 7,
-    height: 14,
-    justifyContent: 'center',
-    width: 14,
-  },
-  gearRing: {
-    borderRadius: 4,
-    borderWidth: 2,
-    height: 8,
-    width: 8,
+  aboutStem: {
+    borderRadius: 1,
+    height: 7,
+    width: 2,
   },
 });

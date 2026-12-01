@@ -2,8 +2,9 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import bag from '../assets/girvi-money-bag.png';
 import { imageSource } from '../components/imageSource';
+import { ValueTip } from '../components/ValueTip';
 import { formatRupees, type GirviResult } from '../girvi/calculate';
-import { colors } from '../theme';
+import { colors, fonts } from '../theme';
 
 const DISCLAIMER =
   'Estimated value based on entered market rate and purity. Final loan amount may vary based on shop valuation.';
@@ -23,7 +24,9 @@ export function GirviResultView({ result, onRecalculate, onShare, shareMessage }
       <View style={styles.hero}>
         <View style={styles.heroCopy}>
           <Text style={styles.heroLabel}>Loan Amount to Give</Text>
-          <Text style={styles.heroValue}>{formatRupees(result.loanAmount)}</Text>
+          <Text numberOfLines={3} style={styles.heroValue}>
+            {formatRupees(result.loanAmount)}
+          </Text>
         </View>
         <Image accessibilityLabel="Money bag" resizeMode="contain" source={imageSource(bag)} style={styles.bag} />
       </View>
@@ -33,18 +36,22 @@ export function GirviResultView({ result, onRecalculate, onShare, shareMessage }
         <Row label="Weight" value={result.weightLabel} />
         <Row label="Purity" value={result.purityLabel} />
         <Row label="Market Rate" value={result.rateLabel} />
-        <View style={styles.row}>
+        <ValueTip label="Actual Jewellery Value" style={styles.row} value={formatRupees(result.actualValue)}>
           <View style={styles.valueCopy}>
             <Text style={styles.label}>Actual Jewellery Value</Text>
             <Text style={styles.note}>Weight × purity × rate</Text>
           </View>
-          <Text style={styles.value}>{formatRupees(result.actualValue)}</Text>
-        </View>
+          <Text numberOfLines={2} style={styles.value}>
+            {formatRupees(result.actualValue)}
+          </Text>
+        </ValueTip>
         <Row label="Loan Percentage" value={result.loanPercentLabel} />
-        <View style={styles.finalRow}>
+        <ValueTip label="Final Loan Amount" style={styles.finalRow} value={formatRupees(result.loanAmount)}>
           <Text style={styles.finalLabel}>Final Loan Amount</Text>
-          <Text style={styles.finalValue}>{formatRupees(result.loanAmount)}</Text>
-        </View>
+          <Text numberOfLines={2} style={styles.finalValue}>
+            {formatRupees(result.loanAmount)}
+          </Text>
+        </ValueTip>
       </View>
       <View style={styles.actions}>
         <Pressable accessibilityRole="button" onPress={onRecalculate} style={styles.ghost}>
@@ -62,10 +69,12 @@ export function GirviResultView({ result, onRecalculate, onShare, shareMessage }
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.row}>
+    <ValueTip label={label} style={styles.row} value={value}>
       <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
-    </View>
+      <Text numberOfLines={2} style={styles.value}>
+        {value}
+      </Text>
+    </ValueTip>
   );
 }
 
@@ -85,25 +94,35 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   hero: {
-    alignItems: 'center',
     backgroundColor: '#033726',
     borderRadius: 18,
-    flexDirection: 'row',
+    overflow: 'visible',
     paddingBottom: 16,
     paddingLeft: 16,
-    paddingRight: 8,
+    paddingRight: 16,
     paddingTop: 16,
+    zIndex: 4,
   },
-  heroCopy: { flex: 1 },
+  heroCopy: { minWidth: 0, zIndex: 2 },
   heroLabel: { color: '#FFFFFF', fontFamily: 'Georgia', fontSize: 15 },
-  heroValue: { color: '#FFFFFF', fontFamily: 'Georgia', fontSize: 32, fontWeight: '700', marginTop: 4 },
-  bag: { height: 104, width: 150 },
+  heroValue: {
+    color: '#FFFFFF',
+    fontFamily: fonts.number,
+    fontSize: 32,
+    fontWeight: '700',
+    marginTop: 4,
+    maxWidth: 190,
+    minWidth: 0,
+  },
+  bag: { height: 96, position: 'absolute', right: 8, top: 16, width: 120, zIndex: 1 },
   details: {
     backgroundColor: '#FFFCF8',
     borderColor: colors.line,
     borderRadius: 16,
     borderWidth: 1,
     marginTop: 14,
+    overflow: 'visible',
+    zIndex: 3,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
@@ -113,27 +132,54 @@ const styles = StyleSheet.create({
     borderTopColor: colors.line,
     borderTopWidth: 1,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    minWidth: 0,
     paddingVertical: 10,
   },
-  valueCopy: { flex: 1, paddingRight: 8 },
-  label: { color: colors.text, flex: 1, fontSize: 14 },
+  valueCopy: { flexShrink: 0, marginRight: 8, maxWidth: '46%' },
+  label: { color: colors.text, flexShrink: 0, fontSize: 14, marginRight: 8, maxWidth: '46%' },
   note: { color: '#5C675F', fontSize: 12, marginTop: 2 },
-  value: { color: colors.text, flexShrink: 1, fontSize: 14, fontWeight: '700', textAlign: 'right' },
+  value: {
+    color: colors.text,
+    flex: 1,
+    flexShrink: 1,
+    fontFamily: fonts.number,
+    fontSize: 14,
+    fontWeight: '700',
+    minWidth: 0,
+    textAlign: 'right',
+  },
   finalRow: {
     alignItems: 'center',
     backgroundColor: '#F3E4BE',
     borderRadius: 10,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     marginBottom: 6,
     marginTop: 4,
+    minWidth: 0,
+    overflow: 'hidden',
     paddingHorizontal: 10,
     paddingVertical: 12,
   },
-  finalLabel: { color: colors.text, fontFamily: 'Georgia', fontSize: 15, fontWeight: '700' },
-  finalValue: { color: colors.text, fontFamily: 'Georgia', fontSize: 16, fontWeight: '700' },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 16 },
+  finalLabel: {
+    color: colors.text,
+    flexShrink: 0,
+    fontFamily: 'Georgia',
+    fontSize: 15,
+    fontWeight: '700',
+    marginRight: 8,
+    maxWidth: '42%',
+  },
+  finalValue: {
+    color: colors.text,
+    flex: 1,
+    flexShrink: 1,
+    fontFamily: fonts.number,
+    fontSize: 16,
+    fontWeight: '700',
+    minWidth: 0,
+    textAlign: 'right',
+  },
+  actions: { flexDirection: 'row', gap: 8, marginTop: 16, zIndex: 1 },
   ghost: {
     alignItems: 'center',
     backgroundColor: '#FFFCF8',
@@ -154,6 +200,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   shareText: { color: colors.onPrimary, fontFamily: 'Georgia', fontSize: 16, fontWeight: '700' },
-  shareMessage: { color: '#9B1C1C', fontSize: 14, marginTop: 10, textAlign: 'center' },
+  shareMessage: { color: '#5C675F', fontSize: 14, marginTop: 10, textAlign: 'center' },
   disclaimer: { color: '#5C675F', fontSize: 12, lineHeight: 18, marginTop: 12, textAlign: 'center' },
 });

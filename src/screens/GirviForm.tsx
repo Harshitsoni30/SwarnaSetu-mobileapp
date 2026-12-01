@@ -1,11 +1,15 @@
-import { useState, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { Image, PanResponder, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import scales from '../assets/girvi-scales.png';
+import { useRevealField } from '../components/FormScroll';
 import { imageSource } from '../components/imageSource';
 import { InterestSwitch } from '../components/InterestSwitch';
+import { dismissOverlays } from '../components/overlays';
+import { UnitSelect } from '../components/UnitSelect';
 import type { Metal, RateUnit, WeightUnit } from '../girvi/calculate';
-import { colors } from '../theme';
+import { loanAmountWords } from '../interest/words';
+import { colors, fonts } from '../theme';
 
 const WEIGHT_UNITS: { id: WeightUnit; label: string }[] = [
   { id: 'gram', label: 'Gram' },
@@ -61,7 +65,11 @@ export function GirviForm(props: GirviFormProps) {
         ]}
         selected={props.metal}
       />
-      <Field label="Weight" onChangeText={props.onWeight} value={props.weightText}>
+      <Field
+        error={aboveZeroError(props.weightText, 'Enter a jewellery weight above zero.')}
+        label="Weight"
+        onChangeText={text => props.onWeight(numericText(text))}
+        value={props.weightText}>
         <UnitSelect
           label="Weight unit"
           onSelect={id => props.onWeightUnit(id as WeightUnit)}
@@ -69,8 +77,20 @@ export function GirviForm(props: GirviFormProps) {
           selected={props.weightUnit}
         />
       </Field>
-      <Field label="Purity" onChangeText={props.onPurity} suffix="%" value={props.purityText} />
-      <Field label="Market Rate (Bhav)" onChangeText={props.onRate} prefix="₹" value={props.rateText}>
+      <Field
+        error={purityError(props.purityText)}
+        label="Purity"
+        onChangeText={text => props.onPurity(numericText(text))}
+        suffix="%"
+        value={props.purityText}
+      />
+      <Field
+        error={aboveZeroError(props.rateText, 'Enter a market rate above zero.')}
+        label="Market Rate (Bhav)"
+        note={loanAmountWords(props.rateText)}
+        onChangeText={text => props.onRate(numericText(text))}
+        prefix="₹"
+        value={props.rateText}>
         <UnitSelect
           label="Rate unit"
           onSelect={id => props.onRateUnit(id as RateUnit)}
@@ -78,7 +98,13 @@ export function GirviForm(props: GirviFormProps) {
           selected={props.rateUnit}
         />
       </Field>
-      <Field label="Loan Percentage" onChangeText={props.onLoan} suffix="%" value={props.loanText} />
+      <Field
+        error={percentError(props.loanText)}
+        label="Loan Percentage"
+        onChangeText={text => props.onLoan(numericText(text))}
+        suffix="%"
+        value={props.loanText}
+      />
       <LoanSlider onChange={props.onLoan} value={props.sliderValue} />
       {props.errorMessage ? <Text style={styles.error}>{props.errorMessage}</Text> : null}
       <Pressable accessibilityRole="button" onPress={props.onCalculate} style={styles.button}>
@@ -88,12 +114,54 @@ export function GirviForm(props: GirviFormProps) {
   );
 }
 
+function numericText(value: string): string {
+  const cleaned = value.replace(/[^\d.]/g, '');
+  const dot = cleaned.indexOf('.');
+  if (dot === -1) {
+    return cleaned;
+  }
+  return `${cleaned.slice(0, dot + 1)}${cleaned.slice(dot + 1).replace(/\./g, '')}`;
+}
+
+function aboveZeroError(value: string, message: string): string | null {
+  if (!value || value === '.' || value.endsWith('.')) {
+    return null;
+  }
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return message;
+  }
+  return null;
+}
+
+function rangeError(value: string, message: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const amount = Number(trimmed);
+  if (!Number.isFinite(amount) || amount < 0 || amount > 100) {
+    return message;
+  }
+  return null;
+}
+
+function purityError(value: string): string | null {
+  return rangeError(value, 'Enter purity from 0 to 100.');
+}
+
+function percentError(value: string): string | null {
+  return rangeError(value, 'Enter loan percentage from 0 to 100.');
+}
+
 function Field({
   label,
   value,
   onChangeText,
   prefix,
   suffix,
+  note,
+  error,
   children,
 }: {
   label: string;
@@ -101,8 +169,13 @@ function Field({
   onChangeText: (value: string) => void;
   prefix?: string;
   suffix?: string;
+  note?: string | null;
+  error?: string | null;
   children?: ReactNode;
 }) {
+  const input = useRef<TextInput>(null);
+  const reveal = useRevealField();
+
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -112,74 +185,71 @@ function Field({
           accessibilityLabel={label}
           keyboardType="decimal-pad"
           onChangeText={onChangeText}
+          onFocus={() => {
+            dismissOverlays();
+            reveal(input.current);
+          }}
           placeholder={label}
           placeholderTextColor="#9A8B74"
+          ref={input}
           style={styles.input}
           value={value}
         />
         {suffix ? <Text style={styles.affix}>{suffix}</Text> : null}
         {children}
       </View>
+      {note ? <Text style={styles.words}>{note}</Text> : null}
+      {error ? <Text style={styles.fieldError}>{error}</Text> : null}
     </View>
   );
 }
 
-function UnitSelect({
-  label,
-  selected,
-  options,
-  onSelect,
-}: {
-  label: string;
-  selected: string;
-  options: { id: string; label: string }[];
-  onSelect: (id: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const current = options.find(option => option.id === selected);
-  if (current === undefined) {
-    return null;
-  }
-  return (
-    <View style={styles.unitWrap}>
-      <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={() => setOpen(value => !value)} style={styles.unit}>
-        <Text style={styles.unitText}>{current.label}</Text>
-      </Pressable>
-      {open ? (
-        <View style={styles.menu}>
-          {options.map(option => (
-            <Pressable
-              accessibilityRole="button"
-              key={option.id}
-              onPress={() => {
-                onSelect(option.id);
-                setOpen(false);
-              }}
-              style={styles.menuItem}>
-              <Text style={styles.unitText}>{option.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
+const THUMB = 28;
 
 function LoanSlider({ value, onChange }: { value: number; onChange: (next: string) => void }) {
-  const [width, setWidth] = useState(1);
+  const track = useRef<View>(null);
+  const width = useRef(1);
+  const origin = useRef(0);
+  const change = useRef(onChange);
+  const [trackWidth, setTrackWidth] = useState(1);
+  change.current = onChange;
+
+  function moveTo(pageX: number) {
+    const next = Math.round(((pageX - origin.current) / width.current) * 100);
+    change.current(String(Math.min(100, Math.max(0, next))));
+  }
+
+  function measure() {
+    track.current?.measureInWindow((x, _y, measured) => {
+      origin.current = x;
+      width.current = Math.max(1, measured);
+      setTrackWidth(width.current);
+    });
+  }
+
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: event => moveTo(event.nativeEvent.pageX),
+      onPanResponderMove: event => moveTo(event.nativeEvent.pageX),
+    }),
+  ).current;
+  const thumbLeft = ((trackWidth - THUMB) * value) / 100;
+
   return (
-    <Pressable
+    <View
       accessibilityLabel="Loan percentage slider"
       accessibilityRole="adjustable"
-      onLayout={event => setWidth(Math.max(1, event.nativeEvent.layout.width))}
-      onPress={event => {
-        const next = Math.round((event.nativeEvent.locationX / width) * 100);
-        onChange(String(Math.min(100, Math.max(0, next))));
-      }}
-      style={styles.slider}>
-      <View style={[styles.sliderFill, { width: `${value}%` }]} />
-      <View style={[styles.thumb, { left: `${value}%` }]} />
-    </Pressable>
+      onLayout={measure}
+      ref={track}
+      style={styles.sliderHit}
+      {...pan.panHandlers}>
+      <View style={styles.slider}>
+        <View style={[styles.sliderFill, { width: thumbLeft + THUMB / 2 }]} />
+        <View style={[styles.thumb, { left: thumbLeft }]} />
+      </View>
+    </View>
   );
 }
 
@@ -201,35 +271,24 @@ const styles = StyleSheet.create({
     minHeight: 46,
     paddingHorizontal: 12,
   },
-  input: { color: colors.text, flex: 1, fontFamily: 'Georgia', fontSize: 16, paddingVertical: 12 },
-  affix: { color: '#5C675F', marginRight: 6 },
-  unitWrap: { position: 'relative' },
-  unit: { borderColor: colors.line, borderRadius: 8, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 6 },
-  unitText: { color: colors.text, fontSize: 12 },
-  menu: {
-    backgroundColor: '#FFFFFF',
-    borderColor: colors.gold,
-    borderRadius: 8,
-    borderWidth: 1,
-    position: 'absolute',
-    right: 0,
-    top: 36,
-    zIndex: 2,
-  },
-  menuItem: { paddingHorizontal: 10, paddingVertical: 8 },
-  slider: { backgroundColor: colors.line, borderRadius: 999, height: 6, marginTop: 12 },
-  sliderFill: { backgroundColor: colors.primary, borderRadius: 999, height: 6 },
+  input: { color: colors.text, flex: 1, fontFamily: fonts.number, fontSize: 16, paddingVertical: 12 },
+  affix: { color: '#5C675F', fontFamily: fonts.number, marginRight: 6 },
+  words: { color: '#5C675F', fontSize: 13, marginTop: 6 },
+  sliderHit: { justifyContent: 'center', marginTop: 18, minHeight: 48, paddingVertical: 10 },
+  slider: { backgroundColor: colors.line, borderRadius: 999, height: 10, justifyContent: 'center' },
+  sliderFill: { backgroundColor: colors.primary, borderRadius: 999, height: 10 },
   thumb: {
     backgroundColor: colors.onPrimary,
     borderColor: colors.primary,
-    borderRadius: 8,
-    borderWidth: 2,
-    height: 16,
-    marginLeft: -8,
-    marginTop: -11,
+    borderRadius: THUMB / 2,
+    borderWidth: 3,
+    height: THUMB,
+    marginTop: -9,
     position: 'absolute',
-    width: 16,
+    top: 0,
+    width: THUMB,
   },
+  fieldError: { color: '#9B1C1C', fontSize: 14, marginTop: 6 },
   error: { color: '#9B1C1C', fontSize: 14, marginTop: 12, textAlign: 'center' },
   button: {
     alignItems: 'center',
