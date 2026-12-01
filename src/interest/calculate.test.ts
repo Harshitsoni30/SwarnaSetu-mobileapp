@@ -79,6 +79,23 @@ test('should compound every six months across twelve months', () => {
   expect(outcome.ok && outcome.result.total).toBe(12544);
 });
 
+test('should reject a date that is not a real calendar day', () => {
+  expect(parseDate('16/32/2322')).toBeNull();
+  expect(parseDate('31/02/2026')).toBeNull();
+  expect(parseDate('16/12/2322')).toBeNull();
+
+  const outcome = calculateInterest({
+    amount: 10000,
+    monthlyRate: 2,
+    fromDate: '16/32/2322',
+    toDate: '01/01/2027',
+    mode: 'simple',
+    interval: 'yearly',
+  });
+
+  expect(outcome).toEqual({ ok: false, error: 'invalid_date' });
+});
+
 test('should reject a to date before the from date', () => {
   const outcome = calculateInterest({
     amount: 10000,
@@ -92,8 +109,8 @@ test('should reject a to date before the from date', () => {
   expect(outcome).toEqual({ ok: false, error: 'reversed_date' });
 });
 
-test('should charge nothing when both dates are in the same month', () => {
-  const outcome = calculateInterest({
+test('should charge leftover days at one thirtieth of the monthly rate', () => {
+  const sameMonth = calculateInterest({
     amount: 10000,
     monthlyRate: 2,
     fromDate: '01/01/2026',
@@ -102,10 +119,23 @@ test('should charge nothing when both dates are in the same month', () => {
     interval: 'yearly',
   });
 
-  expect(outcome.ok && outcome.result.months).toBe(0);
-  expect(outcome.ok && outcome.result.interest).toBe(0);
-  expect(outcome.ok && outcome.result.total).toBe(10000);
-  expect(outcome.ok && outcome.result.tenure).toEqual({ years: 0, months: 0, days: 19 });
+  expect(sameMonth.ok && sameMonth.result.months).toBe(0);
+  expect(sameMonth.ok && sameMonth.result.interest).toBe(127);
+  expect(sameMonth.ok && sameMonth.result.total).toBe(10127);
+  expect(sameMonth.ok && sameMonth.result.tenure).toEqual({ years: 0, months: 0, days: 19 });
+
+  const extraDays = calculateInterest({
+    amount: 10000,
+    monthlyRate: 2,
+    fromDate: '01/01/2026',
+    toDate: '06/01/2027',
+    mode: 'simple',
+    interval: 'yearly',
+  });
+
+  expect(extraDays.ok && extraDays.result.interest).toBe(2433);
+  expect(extraDays.ok && extraDays.result.total).toBe(12433);
+  expect(extraDays.ok && extraDays.result.tenure).toEqual({ years: 1, months: 0, days: 5 });
 });
 
 test('should describe a span as years, months, and days', () => {

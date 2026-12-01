@@ -1,16 +1,21 @@
-import { useState } from 'react';
-import { Image, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
 
 import emblem from '../assets/swarnasetu-emblem.png';
+import { BackButton } from '../components/BackButton';
+import { loadGirviRates } from '../bhav/rates';
+import { FormScroll } from '../components/FormScroll';
 import { imageSource } from '../components/imageSource';
 import {
   calculateGirvi,
+  formatRupees,
   type GirviError,
   type GirviResult,
   type Metal,
   type RateUnit,
   type WeightUnit,
 } from '../girvi/calculate';
+import { shareOnWhatsApp, type ShareCard } from '../share/whatsapp';
 import { colors } from '../theme';
 import { GirviForm } from './GirviForm';
 import { GirviResultView } from './GirviResultView';
@@ -24,24 +29,59 @@ const ERRORS: Record<GirviError, string> = {
 
 type GirviLoanScreenProps = {
   topInset: number;
+  accessToken?: string;
 };
 
-export function GirviLoanScreen({ topInset }: GirviLoanScreenProps) {
+export function GirviLoanScreen({ topInset, accessToken }: GirviLoanScreenProps) {
   const [metal, setMetal] = useState<Metal>('gold');
   const [weightText, setWeightText] = useState('');
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('gram');
   const [purityText, setPurityText] = useState('');
   const [rateText, setRateText] = useState('');
+  const [goldRate, setGoldRate] = useState('');
+  const [silverRate, setSilverRate] = useState('');
   const [rateUnit, setRateUnit] = useState<RateUnit>('per10');
   const [loanText, setLoanText] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shareMessage, setShareMessage] = useState<string | null>(null);
   const [result, setResult] = useState<GirviResult | null>(null);
 
+  useEffect(() => {
+    if (!accessToken) {
+      return undefined;
+    }
+    let active = true;
+    loadGirviRates(accessToken).then(rates => {
+      if (!active || rates === null) {
+        return;
+      }
+      setGoldRate(rates.gold);
+      setSilverRate(rates.silver);
+      setMetal('gold');
+      setWeightUnit('gram');
+      setRateUnit('per10');
+      setRateText(rates.gold);
+      setResult(null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [accessToken]);
+
   function selectMetal(next: Metal) {
     setMetal(next);
     setWeightUnit('gram');
     setRateUnit(next === 'silver' ? 'perKg' : 'per10');
+    setRateText(next === 'silver' ? silverRate : goldRate);
+  }
+
+  function changeRate(value: string) {
+    setRateText(value);
+    if (metal === 'silver') {
+      setSilverRate(value);
+      return;
+    }
+    setGoldRate(value);
   }
 
   function calculate() {
@@ -68,9 +108,11 @@ export function GirviLoanScreen({ topInset }: GirviLoanScreenProps) {
     if (result === null) {
       return;
     }
-    Share.share({ message: result.shareText })
-      .then(() => setShareMessage(null))
-      .catch(() => setShareMessage('Unable to open the share sheet.'));
+    shareOnWhatsApp(girviCard(result), result.shareText)
+      .then(status => {
+        setShareMessage(status === 'attach' ? 'WhatsApp opened. Attach the saved result image in the chat.' : null);
+      })
+      .catch(() => setShareMessage('Unable to open WhatsApp.'));
   }
 
   const loanNumber = Number(loanText);
@@ -78,12 +120,16 @@ export function GirviLoanScreen({ topInset }: GirviLoanScreenProps) {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: topInset + 12 }]} testID="girvi-header">
-        <View style={styles.headerSpacer} />
+      <View style={[styles.header, { paddingTop: topInset + 16 }]} testID="girvi-header">
+        {result !== null ? (
+          <BackButton onPress={() => setResult(null)} />
+        ) : (
+          <View style={styles.headerSpacer} />
+        )}
         <Image accessibilityLabel="SwarnaSetu" resizeMode="contain" source={imageSource(emblem)} style={styles.logo} />
-        <View accessibilityLabel="Alerts" style={styles.bell} />
+        <View style={styles.headerSpacer} />
       </View>
-      <ScrollView contentContainerStyle={styles.body}>
+      <FormScroll contentContainerStyle={styles.body}>
         {result === null ? (
           <GirviForm
             errorMessage={errorMessage}
@@ -93,7 +139,7 @@ export function GirviLoanScreen({ topInset }: GirviLoanScreenProps) {
             onLoan={setLoanText}
             onMetal={selectMetal}
             onPurity={setPurityText}
-            onRate={setRateText}
+            onRate={changeRate}
             onRateUnit={setRateUnit}
             onWeight={setWeightText}
             onWeightUnit={setWeightUnit}
@@ -112,27 +158,38 @@ export function GirviLoanScreen({ topInset }: GirviLoanScreenProps) {
             shareMessage={shareMessage}
           />
         )}
-      </ScrollView>
+      </FormScroll>
     </View>
   );
+}
+
+function girviCard(result: GirviResult): ShareCard {
+  return {
+    title: 'Calculation Details',
+    rows: [
+      { label: 'Jewellery Type', value: result.metalLabel },
+      { label: 'Weight', value: result.weightLabel },
+      { label: 'Purity', value: result.purityLabel },
+      { label: 'Market Rate', value: result.rateLabel },
+      { label: 'Actual Jewellery Value', value: formatRupees(result.actualValue) },
+      { label: 'Loan Percentage', value: result.loanPercentLabel },
+    ],
+    highlightLabel: 'Final Loan Amount',
+    highlightValue: formatRupees(result.loanAmount),
+  };
 }
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: colors.background, flex: 1 },
   header: {
     alignItems: 'center',
-    backgroundColor: colors.primary,
-    borderBottomColor: colors.gold,
-    borderBottomLeftRadius: 48,
-    borderBottomRightRadius: 48,
-    borderBottomWidth: 2,
+    backgroundColor: colors.background,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingBottom: 18,
+    paddingBottom: 10,
     paddingHorizontal: 14,
   },
-  headerSpacer: { width: 28 },
-  logo: { height: 72, width: 210 },
-  bell: { borderColor: colors.onPrimary, borderRadius: 10, borderWidth: 1.5, height: 18, width: 16 },
+  headerSpacer: { width: 102 },
+  logo: { flexShrink: 1, height: 64, maxWidth: 180, width: 180 },
   body: { paddingBottom: 32, paddingHorizontal: 18, paddingTop: 22 },
 });

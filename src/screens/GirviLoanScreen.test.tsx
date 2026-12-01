@@ -68,3 +68,79 @@ test('should keep silver weight in grams and set the market rate to per kilogram
   expect(gold).toContain('Per 10 Gram');
   expect(gold).not.toContain('Per Kg');
 });
+
+test('should fill gold 24k and silver 999 when girvi opens', async () => {
+  const fetchMock = jest.fn((input: RequestInfo) => {
+    const url = String(input);
+    if (url.includes('/market-rates/cities')) {
+      return json({ cities: ['Indore', 'Ratlam'], selected: 'Ratlam' });
+    }
+    return json({
+      city: 'Ratlam',
+      rates: [hazir('gold', '24K', '112300', 'per_10_gram'), hazir('silver', '999', '142000', 'per_kg')],
+    });
+  });
+  global.fetch = fetchMock as typeof fetch;
+
+  let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<GirviLoanScreen accessToken="token" topInset={0} />);
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  const input = (label: string) => renderer?.root.findByProps({ accessibilityLabel: label });
+  expect(input('Market Rate (Bhav)')?.props.value).toBe('112300');
+
+  await ReactTestRenderer.act(() => {
+    press(renderer, 'Silver')?.props.onPress();
+  });
+
+  expect(input('Market Rate (Bhav)')?.props.value).toBe('142000');
+  expect(JSON.stringify(renderer?.toJSON())).toContain('Per Kg');
+});
+
+test('should leave the market rate empty when the saved hazir rate is stale', async () => {
+  global.fetch = jest.fn((input: RequestInfo) => {
+    const url = String(input);
+    if (url.includes('/market-rates/cities')) {
+      return json({ cities: ['Indore'], selected: 'Indore' });
+    }
+    return json({
+      city: 'Indore',
+      rates: [hazir('gold', '24K', '112300', 'per_10_gram', 'stale')],
+    });
+  }) as typeof fetch;
+
+  let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<GirviLoanScreen accessToken="token" topInset={0} />);
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  const input = renderer?.root.findByProps({ accessibilityLabel: 'Market Rate (Bhav)' });
+  expect(input?.props.value).toBe('');
+});
+
+function json(body: unknown): Promise<Response> {
+  return Promise.resolve({ ok: true, json: async () => body } as Response);
+}
+
+function hazir(metal: string, purity: string, price: string, unit: string, status = 'live') {
+  return {
+    metal,
+    purity,
+    market_type: 'LOCAL_HAZIR',
+    city: 'Indore',
+    price,
+    currency: 'INR',
+    unit,
+    source: 'hazir',
+    source_timestamp: '2026-11-26T04:54:00+00:00',
+    status,
+    change_percent: null,
+    contract: null,
+    expiry: null,
+  };
+}

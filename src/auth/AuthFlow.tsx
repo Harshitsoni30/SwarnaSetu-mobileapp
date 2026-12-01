@@ -2,36 +2,34 @@ import { useState } from 'react';
 
 import {
   forgotPassword,
-  login,
-  loginWithGoogle,
-  loginWithOtp,
+  // login,
+  // loginWithGoogle,
   registerAccount,
-  requestLoginOtp,
   resetPassword,
   type TokenPair,
 } from '../api/auth';
-import { requestGoogleIdToken } from './google';
+// import { requestGoogleIdToken } from './google';
 import { HomeScreen } from '../screens/HomeScreen';
+import { WelcomeIntro } from '../screens/WelcomeIntro';
 import { WelcomeScreen } from '../screens/WelcomeScreen';
 import { ForgotPasswordScreen } from '../screens/ForgotPasswordScreen';
-import { LoginScreen } from '../screens/LoginScreen';
-import { OtpLoginScreen } from '../screens/OtpLoginScreen';
+// import { LoginScreen } from '../screens/LoginScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
 import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
 
-type ScreenName = 'welcome' | 'login' | 'register' | 'forgot' | 'reset' | 'otp' | 'home';
+type ScreenName = 'welcome' | 'login' | 'register' | 'forgot' | 'reset' | 'home';
 
 type AuthFlowProps = {
   topInset: number;
 };
 
 export function AuthFlow({ topInset }: AuthFlowProps) {
-  const [screen, setScreen] = useState<ScreenName>('login');
+  // Login is bypassed for now. The app opens directly on the home screen.
+  const [screen, setScreen] = useState<ScreenName>('home');
+  const [intro, setIntro] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [resetIdentifier, setResetIdentifier] = useState('');
-  const [otpIdentifier, setOtpIdentifier] = useState('');
-  const [codeSent, setCodeSent] = useState(false);
   const [tokens, setTokens] = useState<TokenPair | null>(null);
 
   function show(next: ScreenName) {
@@ -56,12 +54,17 @@ export function AuthFlow({ topInset }: AuthFlowProps) {
     }
   }
 
-  if (screen === 'home' && tokens) {
+  if (intro) {
+    return <WelcomeIntro onDone={() => setIntro(false)} topInset={topInset} />;
+  }
+
+  if (screen === 'home') {
     return (
       <HomeScreen
+        accessToken={tokens?.access_token}
         onSignOut={() => {
           setTokens(null);
-          show('login');
+          show('home');
         }}
         topInset={topInset}
       />
@@ -132,31 +135,6 @@ export function AuthFlow({ topInset }: AuthFlowProps) {
     );
   }
 
-  if (screen === 'otp') {
-    return (
-      <OtpLoginScreen
-        codeSent={codeSent}
-        errorMessage={errorMessage}
-        initialIdentifier={otpIdentifier}
-        onBack={() => show('login')}
-        onRequest={identifier => {
-          run(async () => {
-            await requestLoginOtp(identifier.trim());
-            setOtpIdentifier(identifier.trim());
-            setCodeSent(true);
-          });
-        }}
-        onSubmit={otp => {
-          run(async () => {
-            enter(await loginWithOtp(otpIdentifier, otp));
-          });
-        }}
-        submitting={submitting}
-        topInset={topInset}
-      />
-    );
-  }
-
   if (screen === 'welcome') {
     return (
       <WelcomeScreen
@@ -167,31 +145,29 @@ export function AuthFlow({ topInset }: AuthFlowProps) {
     );
   }
 
-  return (
-    <LoginScreen
-      errorMessage={errorMessage}
-      onForgot={() => show('forgot')}
-      onOtp={identifier => {
-        setOtpIdentifier(identifier.trim());
-        setCodeSent(false);
-        show('otp');
-      }}
-      onGoogle={() => {
-        run(async () => {
-          const idToken = await requestGoogleIdToken();
-          enter(await loginWithGoogle(idToken));
-        });
-      }}
-      onRegister={() => show('register')}
-      onSubmit={(identifier, password) => {
-        run(async () => {
-          enter(await login({ identifier, password }));
-        });
-      }}
-      submitting={submitting}
-      topInset={topInset}
-    />
-  );
+  // Login screen commented out until sign-in is required again.
+  // return (
+  //   <LoginScreen
+  //     errorMessage={errorMessage}
+  //     onForgot={() => show('forgot')}
+  //     onGoogle={() => {
+  //       run(async () => {
+  //         const idToken = await requestGoogleIdToken();
+  //         enter(await loginWithGoogle(idToken));
+  //       });
+  //     }}
+  //     onRegister={() => show('register')}
+  //     onSubmit={(identifier, password) => {
+  //       run(async () => {
+  //         enter(await login({ identifier, password }));
+  //       });
+  //     }}
+  //     submitting={submitting}
+  //     topInset={topInset}
+  //   />
+  // );
+
+  return <HomeScreen accessToken={tokens?.access_token} topInset={topInset} />;
 }
 
 function blankToNull(value: string): string | null {

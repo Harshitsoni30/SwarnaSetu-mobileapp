@@ -1,18 +1,19 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BottomTabs, type HomeTab } from '../components/BottomTabs';
-import { Screen, TextLink } from '../components/Screen';
 import { colors } from '../theme';
+import { AboutScreen } from './AboutScreen';
 import { CalculateScreen } from './CalculateScreen';
 import { GirviLoanScreen } from './GirviLoanScreen';
 
 type HomeScreenProps = {
   topInset: number;
   onSignOut?: () => void;
+  accessToken?: string;
 };
 
-export function HomeScreen({ topInset, onSignOut }: HomeScreenProps) {
+export function HomeScreen({ topInset, accessToken }: HomeScreenProps) {
   const [tab, setTab] = useState<HomeTab>('home');
 
   return (
@@ -21,31 +22,19 @@ export function HomeScreen({ topInset, onSignOut }: HomeScreenProps) {
         <View style={[styles.fill, tab === 'home' ? null : styles.hidden]}>
           <CalculateScreen topInset={topInset} />
         </View>
-        {tab === 'girvi' ? <GirviLoanScreen topInset={topInset} /> : null}
-        {tab === 'settings' ? (
-          <BlankTab title="Settings" topInset={topInset}>
-            {onSignOut ? <TextLink label="Sign out" onPress={onSignOut} /> : null}
-          </BlankTab>
+        {tab === 'girvi' ? (
+          <GirviLoanScreen accessToken={accessToken} topInset={topInset} />
         ) : null}
+        {/* Bhav tab commented out for now.
+        {tab === 'bhav' ? (
+          <BlankTab title="Bhav" topInset={topInset}>
+            <Text style={styles.comingSoon}>Coming soon</Text>
+          </BlankTab>
+        ) : null} */}
+        {tab === 'about' ? <AboutScreen topInset={topInset} /> : null}
       </View>
       <BottomTabs onSelect={setTab} selected={tab} />
     </View>
-  );
-}
-
-function BlankTab({
-  title,
-  topInset,
-  children,
-}: {
-  title: string;
-  topInset: number;
-  children?: ReactNode;
-}) {
-  return (
-    <Screen title={title} topInset={topInset}>
-      {children}
-    </Screen>
   );
 }
 
